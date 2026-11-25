@@ -10,7 +10,7 @@ use clap::{Parser, ValueEnum};
 use crate::audio::AudioClip;
 use crate::bench;
 use crate::engine::{Engine, EngineConfig};
-use crate::lut::{LutSize, Pattern, Warp};
+use crate::lut::{parameter_keys, LutSize, Pattern, PatternOverrides, Warp};
 use crate::palette::PaletteKind;
 use crate::render::SoftwareRenderer;
 
@@ -61,7 +61,10 @@ pub struct Args {
     #[arg(long, value_name = "N", default_value = "1024")]
     pub lut: LutSize,
 
-    /// Initial pattern (rings, tunnel, rosette, moire, waves, xorgrid, logspiral) or "random"
+    /// Initial pattern (rings, tunnel, rosette, moire, waves, xorgrid, logspiral,
+    /// vortex, kaleidoscope, starburst, domainwarp, plasma, lissajous, diamond,
+    /// orbit, mandelbrot, julia, burningship, mandelbox, apollonian, sierpinski)
+    /// or "random"
     #[arg(long, value_name = "NAME", default_value = "rings")]
     pub pattern: PatternChoice,
 
@@ -102,6 +105,14 @@ pub struct Args {
     /// Procedural variation seed
     #[arg(long, default_value_t = 1)]
     pub seed: u64,
+
+    /// Override a pattern parameter (repeatable): --param mandelbrot.max_iter=128
+    #[arg(long = "param", value_name = "PATTERN.KEY=VALUE")]
+    pub param: Vec<String>,
+
+    /// List every pattern's tunable parameter keys and exit
+    #[arg(long)]
+    pub list_params: bool,
 
     /// Warp origin X in normalized screen coordinates
     #[arg(long, value_name = "X", default_value_t = 0.5)]
@@ -164,6 +175,14 @@ impl Args {
         }
     }
 
+    pub fn pattern_overrides(&self) -> Result<PatternOverrides> {
+        let mut overrides = PatternOverrides::default();
+        for spec in &self.param {
+            overrides.insert(spec)?;
+        }
+        Ok(overrides)
+    }
+
     pub fn engine_config(&self) -> Result<EngineConfig> {
         let audio = match &self.audio_file {
             Some(path) => Some(
@@ -188,6 +207,7 @@ impl Args {
             threads: self.threads,
             audio,
             audio_gain: self.audio_gain,
+            overrides: self.pattern_overrides()?,
         })
     }
 
@@ -231,6 +251,10 @@ pub fn run() -> Result<()> {
         print_list();
         return Ok(());
     }
+    if args.list_params {
+        print_params();
+        return Ok(());
+    }
     if args.benchmark {
         return bench::run(&args);
     }
@@ -261,6 +285,16 @@ fn print_list() {
     println!("palettes:");
     for palette in PaletteKind::ALL {
         println!("  {}", palette.as_str());
+    }
+}
+
+fn print_params() {
+    println!("pattern parameters (use --param pattern.key=value):");
+    for pattern in Pattern::ALL {
+        println!("  {}:", pattern.as_str());
+        for key in parameter_keys(pattern) {
+            println!("    {key}");
+        }
     }
 }
 
@@ -617,6 +651,23 @@ mod tests {
             PatternChoice::Fixed(Pattern::Tunnel)
         ));
         assert!("garbage".parse::<PatternChoice>().is_err());
+    }
+
+    #[test]
+    fn param_flags_parse_and_validate() {
+        let args = Args::try_parse_from([
+            "acidengine",
+            "--param",
+            "mandelbrot.max_iter=96",
+            "--param",
+            "julia.c_re=-0.8",
+        ])
+        .unwrap();
+        let overrides = args.pattern_overrides().unwrap();
+        assert!(!overrides.is_empty());
+
+        let bad = Args::try_parse_from(["acidengine", "--param", "mandelbrot.nope=1"]).unwrap();
+        assert!(bad.pattern_overrides().is_err());
     }
 
     #[test]

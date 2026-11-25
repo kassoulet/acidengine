@@ -16,6 +16,7 @@ pub fn run(args: &Args) -> Result<()> {
     let size = args.lut;
     let n = size.dimension();
     let pattern = args.initial_pattern();
+    let overrides = args.pattern_overrides()?;
     let worker = Worker::new(args.threads)?;
     let palette = Palette::generate(args.palette, n);
 
@@ -58,7 +59,7 @@ pub fn run(args: &Args) -> Result<()> {
     let mut sample: Option<crate::lut::SpatialLut> = None;
 
     for pattern in Pattern::ALL {
-        let spec = LutSpec::new(pattern, size, args.seed);
+        let spec = LutSpec::with_overrides(pattern, size, args.seed, &overrides);
         let mut single_ms = f64::MAX;
         let mut parallel_ms = f64::MAX;
         for _ in 0..reps {

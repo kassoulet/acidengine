@@ -7,7 +7,7 @@ use std::time::Duration;
 use anyhow::Result;
 
 use crate::audio::{AudioClip, AudioModulation, AudioReactor};
-use crate::lut::{LutSize, LutSpec, Pattern, SpatialLut, Warp};
+use crate::lut::{LutSize, LutSpec, Pattern, PatternOverrides, SpatialLut, Warp};
 use crate::palette::{Palette, PaletteKind};
 use crate::worker::{GeneratedLut, Worker};
 
@@ -29,6 +29,9 @@ pub struct EngineConfig {
     pub threads: usize,
     pub audio: Option<AudioClip>,
     pub audio_gain: f32,
+    /// Per-pattern parameter overrides from `--param`; applied to every LUT,
+    /// including auto-cycled patterns.
+    pub overrides: PatternOverrides,
 }
 
 impl Default for EngineConfig {
@@ -45,6 +48,7 @@ impl Default for EngineConfig {
             threads: 0,
             audio: None,
             audio_gain: 1.0,
+            overrides: PatternOverrides::default(),
         }
     }
 }
@@ -119,6 +123,7 @@ pub struct Engine {
     want_switch: bool,
     switch_count: u64,
     seed: u64,
+    overrides: PatternOverrides,
 
     audio: Option<AudioReactor>,
     modulation: AudioModulation,
@@ -130,7 +135,8 @@ pub struct Engine {
 impl Engine {
     pub fn new(config: EngineConfig) -> Result<Self> {
         let worker = Worker::new(config.threads)?;
-        let spec = LutSpec::new(config.pattern, config.size, config.seed);
+        let spec =
+            LutSpec::with_overrides(config.pattern, config.size, config.seed, &config.overrides);
         let initial = worker.generate_blocking(spec);
 
         let palette = Arc::new(Palette::generate(config.palette, config.size.dimension()));
@@ -161,6 +167,7 @@ impl Engine {
             want_switch: false,
             switch_count: 0,
             seed: config.seed,
+            overrides: config.overrides,
             audio,
             modulation: AudioModulation::default(),
             last_generation: Some(initial.generation_time),
@@ -329,10 +336,11 @@ impl Engine {
             if pattern == self.spec.pattern {
                 pattern = pattern.next();
             }
-            self.worker.request(LutSpec::new(
+            self.worker.request(LutSpec::with_overrides(
                 pattern,
                 self.size,
                 self.seed.wrapping_add(self.switch_count),
+                &self.overrides,
             ));
         }
     }
