@@ -1,0 +1,82 @@
+//! Minimal image output. PPM is used so frame dumps need no image codec
+//! dependency; it opens in GIMP, ImageMagick, ffmpeg, and most Pi viewers.
+
+use std::fs::File;
+use std::io::{BufWriter, Error, ErrorKind, Result, Write};
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Save an RGBA byte buffer as binary PPM (RGB), optionally flipping rows
+/// (OpenGL readback is bottom-up).
+pub fn save_ppm_rgba(
+    path: impl AsRef<Path>,
+    width: u32,
+    height: u32,
+    rgba: &[u8],
+    flip_y: bool,
+) -> Result<()> {
+    let expected = width as usize * height as usize * 4;
+    if rgba.len() < expected {
+        return Err(Error::new(
+            ErrorKind::InvalidData,
+            format!("expected {expected} RGBA bytes, got {}", rgba.len()),
+        ));
+    }
+    let file = File::create(path.as_ref())?;
+    let mut out = BufWriter::new(file);
+    write!(out, "P6\n{width} {height}\n255\n")?;
+    let mut row = Vec::with_capacity(width as usize * 3);
+    let rows: Box<dyn Iterator<Item = usize>> = if flip_y {
+        Box::new((0..height as usize).rev())
+    } else {
+        Box::new(0..height as usize)
+    };
+    for y in rows {
+        row.clear();
+        let start = y * width as usize * 4;
+        for pixel in rgba[start..start + width as usize * 4].chunks_exact(4) {
+            row.extend_from_slice(&pixel[..3]);
+        }
+        out.write_all(&row)?;
+    }
+    out.flush()
+}
+
+/// `acidengine-<unix-seconds>.ppm` in the current directory.
+pub fn default_screenshot_path() -> PathBuf {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    PathBuf::from(format!("acidengine-{secs}.ppm"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn writes_a_valid_ppm() {
+        let dir = std::env::temp_dir();
+        let path = dir.join(format!(
+            "acidengine-test-{}-{}.ppm",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let rgba = vec![
+            255, 0, 0, 255, 0, 255, 0, 255, // row 0
+            0, 0, 255, 255, 255, 255, 255, 255, // row 1
+        ];
+        save_ppm_rgba(&path, 2, 2, &rgba, true).unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert!(bytes.starts_with(b"P6\n2 2\n255\n"));
+        assert_eq!(
+            &bytes[11..],
+            &[0, 0, 255, 255, 255, 255, 255, 0, 0, 0, 255, 0]
+        );
+    }
+}
