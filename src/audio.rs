@@ -99,10 +99,17 @@ pub fn decode_wav(bytes: &[u8]) -> Result<AudioClip, AudioError> {
         let id = &bytes[pos..pos + 4];
         let size = u32::from_le_bytes(bytes[pos + 4..pos + 8].try_into().unwrap()) as usize;
         let start = pos + 8;
-        let end = start
-            .checked_add(size)
-            .filter(|end| *end <= bytes.len())
-            .ok_or_else(|| AudioError::TruncatedChunk(String::from_utf8_lossy(id).into_owned()))?;
+        let declared = start.saturating_add(size);
+        // Streamed/truncated files often overstate the data size; use what is there.
+        let end = if id == b"data" {
+            declared.min(bytes.len())
+        } else {
+            Some(declared)
+                .filter(|end| *end <= bytes.len())
+                .ok_or_else(|| {
+                    AudioError::TruncatedChunk(String::from_utf8_lossy(id).into_owned())
+                })?
+        };
 
         match id {
             b"fmt " => {
@@ -446,6 +453,13 @@ mod tests {
         assert_eq!(clip.sample_rate(), 8000);
         assert_eq!(clip.samples.len(), 64);
         assert!((clip.samples[32] - 500.0 / 32768.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn accepts_oversized_data_chunk() {
+        let mut wav = encode_wav_16bit_mono(&[100, 200, 300, 400], 8000);
+        wav[40..44].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert_eq!(decode_wav(&wav).unwrap().samples.len(), 4);
     }
 
     #[test]
