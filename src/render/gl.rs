@@ -243,7 +243,8 @@ impl GlRenderer {
             self.upload_lut(self.lut_a_tex, &frame.lut_a)?;
             self.lut_a_cur = Some(Arc::clone(&frame.lut_a));
         }
-        if !same(&self.lut_b_cur, &frame.lut_b) {
+        // Slot b is unused while a == b (mix is 0): skip the upload until a new LUT arrives.
+        if !Arc::ptr_eq(&frame.lut_a, &frame.lut_b) && !same(&self.lut_b_cur, &frame.lut_b) {
             self.upload_lut(self.lut_b_tex, &frame.lut_b)?;
             self.lut_b_cur = Some(Arc::clone(&frame.lut_b));
         }
