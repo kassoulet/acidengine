@@ -36,10 +36,16 @@ glutin-winit = { version = "0.5", optional = true, default-features = false, fea
     "wayland",
 ] }
 winit = { version = "0.30", optional = true }
+drm = { version = "0.14", optional = true }
+gbm = { version = "0.18.0", optional = true }
+raw-window-handle = { version = "0.6.2", optional = true }
+libc = { version = "0.2.191", optional = true }
 
 [features]
 default = ["gl"]
 gl = ["dep:glow", "dep:glutin", "dep:glutin-winit", "dep:winit"]
+# Compositor-free output on Linux via DRM/KMS + GBM + EGL (console / Raspberry Pi OS Lite).
+kms = ["dep:glow", "dep:glutin", "dep:drm", "dep:gbm", "dep:raw-window-handle", "dep:libc"]
 
 [profile.release]
 opt-level = 3

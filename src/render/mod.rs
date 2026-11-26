@@ -7,11 +7,14 @@
 pub mod image;
 pub mod software;
 
-#[cfg(feature = "gl")]
+#[cfg(any(feature = "gl", feature = "kms"))]
 pub mod gl_core;
 
 #[cfg(feature = "gl")]
 pub mod gl;
+
+#[cfg(feature = "kms")]
+pub mod kms;
 
 pub use image::{default_screenshot_path, save_ppm_rgba};
 pub use software::SoftwareRenderer;

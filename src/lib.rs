@@ -13,6 +13,8 @@ pub mod audio;
 pub mod bench;
 pub mod cli;
 pub mod engine;
+#[cfg(feature = "kms")]
+pub mod kms_app;
 pub mod lut;
 pub mod palette;
 pub mod render;

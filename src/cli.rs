@@ -14,7 +14,7 @@ use crate::lut::{parameter_keys, LutSize, Pattern, PatternOverrides, Warp};
 use crate::palette::PaletteKind;
 use crate::render::SoftwareRenderer;
 
-const KEYS_HELP: &str = "\
+pub(crate) const KEYS_HELP: &str = "\
 KEYS (window mode):
   N / Right      next pattern        P        next palette
   Space          pause/resume        Up/Down  cycle speed
@@ -142,6 +142,15 @@ pub struct Args {
     #[arg(long)]
     pub fullscreen: bool,
 
+    /// Render straight to the display via DRM/KMS, without a compositor
+    /// (needs the `kms` feature; keys are read from the terminal)
+    #[arg(long)]
+    pub kms: bool,
+
+    /// DRM device for --kms (default: first /dev/dri/card* with a display)
+    #[arg(long, value_name = "PATH")]
+    pub drm_device: Option<PathBuf>,
+
     /// Render without a window using the software renderer
     #[arg(long)]
     pub headless: bool,
@@ -265,6 +274,13 @@ pub fn run() -> Result<()> {
         return run_headless(&args);
     }
 
+    if args.kms {
+        #[cfg(feature = "kms")]
+        return crate::kms_app::run(&args);
+        #[cfg(not(feature = "kms"))]
+        bail!("this build has no KMS backend; rebuild with `--features kms`");
+    }
+
     #[cfg(feature = "gl")]
     {
         gl_app::run(&args)
@@ -272,7 +288,7 @@ pub fn run() -> Result<()> {
     #[cfg(not(feature = "gl"))]
     {
         bail!(
-            "this build has no GL backend; rebuild with the default `gl` feature or use --headless"
+            "this build has no GL backend; rebuild with the default `gl` feature, or use --headless / --kms"
         )
     }
 }
