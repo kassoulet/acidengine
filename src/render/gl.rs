@@ -135,8 +135,9 @@ pub struct GlRenderer {
     lut_a_tex: glow::Texture,
     lut_b_tex: glow::Texture,
     palette_tex: glow::Texture,
-    lut_a_id: usize,
-    lut_b_id: usize,
+    // Held (not just addressed) so a freed Arc's address can't be reused and mistaken for the same LUT.
+    lut_a_cur: Option<Arc<SpatialLut>>,
+    lut_b_cur: Option<Arc<SpatialLut>>,
     palette_version: u64,
     lut_size: LutSize,
     embedded: bool,
@@ -207,8 +208,8 @@ impl GlRenderer {
             lut_a_tex,
             lut_b_tex,
             palette_tex,
-            lut_a_id: usize::MAX,
-            lut_b_id: usize::MAX,
+            lut_a_cur: None,
+            lut_b_cur: None,
             palette_version: 0,
             lut_size: size,
             embedded,
@@ -233,15 +234,13 @@ impl GlRenderer {
         self.width = width;
         self.height = height;
 
-        let id_a = Arc::as_ptr(&frame.lut_a) as usize;
-        let id_b = Arc::as_ptr(&frame.lut_b) as usize;
-        if id_a != self.lut_a_id {
+        if !same(&self.lut_a_cur, &frame.lut_a) {
             self.upload_lut(self.lut_a_tex, &frame.lut_a)?;
-            self.lut_a_id = id_a;
+            self.lut_a_cur = Some(Arc::clone(&frame.lut_a));
         }
-        if id_b != self.lut_b_id {
+        if !same(&self.lut_b_cur, &frame.lut_b) {
             self.upload_lut(self.lut_b_tex, &frame.lut_b)?;
-            self.lut_b_id = id_b;
+            self.lut_b_cur = Some(Arc::clone(&frame.lut_b));
         }
         if frame.palette_version != self.palette_version {
             self.upload_palette(frame)?;
@@ -376,6 +375,10 @@ impl GlRenderer {
         }
         Ok(())
     }
+}
+
+fn same(cur: &Option<Arc<SpatialLut>>, new: &Arc<SpatialLut>) -> bool {
+    cur.as_ref().is_some_and(|c| Arc::ptr_eq(c, new))
 }
 
 unsafe fn create_program(gl: &glow::Context, embedded: bool) -> Result<glow::Program> {
