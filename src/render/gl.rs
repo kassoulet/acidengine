@@ -46,7 +46,7 @@ pub fn create(
     let (window, config) = display_builder
         .build(event_loop, template, |configs| {
             configs
-                .reduce(|acc, _| acc)
+                .max_by_key(|c| c.num_samples())
                 .expect("no compatible GL configuration")
         })
         .map_err(|err| anyhow!("failed to create a GL display/window: {err}"))?;
