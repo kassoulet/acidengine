@@ -44,11 +44,18 @@ pub fn save_ppm_rgba(
 
 /// `acidengine-<unix-seconds>.ppm` in the current directory.
 pub fn default_screenshot_path() -> PathBuf {
-    let secs = SystemTime::now()
+    let ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
+        .map(|d| d.as_millis())
         .unwrap_or(0);
-    PathBuf::from(format!("acidengine-{secs}.ppm"))
+    // Millisecond stamp plus a counter if the file somehow exists: never overwrite.
+    let mut path = PathBuf::from(format!("acidengine-{ms}.ppm"));
+    let mut n = 1;
+    while path.exists() {
+        path = PathBuf::from(format!("acidengine-{ms}-{n}.ppm"));
+        n += 1;
+    }
+    path
 }
 
 #[cfg(test)]
