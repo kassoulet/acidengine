@@ -234,6 +234,11 @@ impl GlRenderer {
         self.width = width;
         self.height = height;
 
+        // Fade end: engine moves lut_b into slot a; swap textures instead of re-uploading.
+        if !same(&self.lut_a_cur, &frame.lut_a) && same(&self.lut_b_cur, &frame.lut_a) {
+            std::mem::swap(&mut self.lut_a_tex, &mut self.lut_b_tex);
+            std::mem::swap(&mut self.lut_a_cur, &mut self.lut_b_cur);
+        }
         if !same(&self.lut_a_cur, &frame.lut_a) {
             self.upload_lut(self.lut_a_tex, &frame.lut_a)?;
             self.lut_a_cur = Some(Arc::clone(&frame.lut_a));
