@@ -8,6 +8,9 @@ pub mod image;
 pub mod software;
 
 #[cfg(feature = "gl")]
+pub mod gl_core;
+
+#[cfg(feature = "gl")]
 pub mod gl;
 
 pub use image::{default_screenshot_path, save_ppm_rgba};
