@@ -16,6 +16,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      # prek also runs the kms-feature clippy hook, which links libdrm/libgbm.
+      - run: sudo apt-get update && sudo apt-get install -y libdrm-dev libgbm-dev libegl1-mesa-dev libgles2-mesa-dev
       - uses: Swatinem/rust-cache@v2
       - uses: j178/prek-action@v1
 
@@ -28,3 +30,13 @@ jobs:
       # Release: LUT generation tests are slow in debug builds.
       - run: cargo test --release
       - run: cargo build --release --no-default-features
+
+  # The kms feature links libdrm/libgbm/EGL; run its tests (clippy is in prek).
+  kms:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: sudo apt-get update && sudo apt-get install -y libdrm-dev libgbm-dev libegl1-mesa-dev libgles2-mesa-dev
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --release --features kms

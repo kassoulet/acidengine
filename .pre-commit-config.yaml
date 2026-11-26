@@ -22,3 +22,9 @@ repos:
         language: system
         types: [rust]
         pass_filenames: false
+      - id: cargo-clippy-kms
+        name: cargo clippy (kms feature)
+        entry: cargo clippy --all-targets --features kms -- -D warnings
+        language: system
+        files: ^(src/render/(kms|gl_core)\.rs|src/kms_app\.rs|Cargo\.toml)$
+        pass_filenames: false

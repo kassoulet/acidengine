@@ -36,6 +36,25 @@ If there is no display (SSH, no compositor), use `--headless` or `--benchmark`.
 The GL backend is behind the default `gl` feature; build with
 `--no-default-features` for a headless-only binary.
 
+### DRM/KMS (no desktop)
+
+On Raspberry Pi OS Lite or any bare console, render straight to the display:
+
+```bash
+sudo apt install libdrm-dev libgbm-dev libegl1-mesa-dev libgles2-mesa-dev
+cargo build --release --features kms
+./target/release/acidengine --kms            # first /dev/dri/card* with a display
+./target/release/acidengine --kms --drm-device /dev/dri/card1
+```
+
+It uses the display's preferred mode (`--width/--height` are ignored) and is
+paced by the display refresh via page flips (`--vsync` has no effect; `--fps`
+adds a cap). Run it from a text console or SSH with no desktop running, as a
+user in the `video` group: another process holding DRM master makes it fail
+with a "set CRTC" error. Keys are read from the terminal (same letters as the
+window mode, arrows for speed/next, `q`/Esc or Ctrl+C to quit); the console's
+original mode is restored on exit.
+
 ## CLI
 
 ```
@@ -120,12 +139,15 @@ src/
   engine.rs          cycling, auto pattern changes, double-buffered cross-fades
   audio.rs           WAV decode, radix-2 FFT, bass/beat modulation
   render/
-    gl.rs            winit + glutin/EGL + glow, GLES 3.0 draw path
+    gl_core.rs       windowing-independent GLES 3.0 draw path (shared)
+    gl.rs            winit + glutin/EGL window around gl_core
+    kms.rs           DRM/KMS + GBM + EGL output around gl_core (`kms` feature)
     software.rs      headless renderer mirroring the shader
     image.rs         PPM frame dumps
     shaders/         acid.vert / acid.frag
   bench.rs           benchmark mode
   cli.rs             clap args, headless loop, winit application loop
+  kms_app.rs         terminal-driven loop for --kms
 ```
 
 ### Pattern bank
@@ -254,8 +276,9 @@ the worker swap logic.
   needs (R16UI and `texelFetch`).
 - Pi 5 (VideoCore VII) has more headroom; 1024 at 60 FPS is easy and 4096 is
   practical if you have the memory bandwidth.
-- DRM/KMS without a compositor is not implemented; EGL windowing under X11 or
-  Wayland is the supported path. `cage` gives a kiosk-style full-screen setup.
+- Without a desktop use `--kms` (build with `--features kms`, see above). It has
+  not been validated on real Pi hardware yet; under a desktop, `cage` gives a
+  kiosk-style full-screen setup instead.
 - For maximum FPS use `--lut 256 --fps 0 --vsync off` and let the palette
   cycling carry the motion.
 - For deterministic screenshots/benchmarks use `--headless --dump-frame
