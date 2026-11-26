@@ -259,6 +259,7 @@ struct Analyzer {
     avg_bass: f32,
     beat_env: f32,
     cooldown: f32,
+    primed: bool,
 }
 
 impl Analyzer {
@@ -280,6 +281,7 @@ impl Analyzer {
             avg_bass: 0.0,
             beat_env: 0.0,
             cooldown: 0.0,
+            primed: false,
         }
     }
 
@@ -309,6 +311,11 @@ impl Analyzer {
         let bass_raw = (low_sum / (hi - lo + 1) as f32).clamp(0.0, 1.0);
         self.bass = smooth(self.bass, bass_raw, dt, 0.5, 0.12);
 
+        // Seed the running average so the first frame isn't a spurious beat.
+        if !self.primed {
+            self.avg_bass = bass_raw;
+            self.primed = true;
+        }
         self.cooldown = (self.cooldown - dt).max(0.0);
         self.beat_env *= (-dt * 8.0).exp();
         if self.cooldown == 0.0 && bass_raw > self.avg_bass * 1.6 + 0.02 {
@@ -454,12 +461,14 @@ mod tests {
         let mut analyzer = Analyzer::new(8000);
         let samples = sine(60.0, 8000.0, FFT_SIZE);
         let mut modulation = AudioModulation::default();
+        // Silence first: a steady tone from frame one must not count as a beat.
+        analyzer.analyze(&[0.0; FFT_SIZE], 1.0 / 60.0);
         for _ in 0..10 {
             modulation = analyzer.analyze(&samples, 1.0 / 60.0);
         }
         assert!(modulation.level > 0.1, "level was {}", modulation.level);
         assert!(modulation.bass > 0.05, "bass was {}", modulation.bass);
-        assert!(modulation.beat > 0.0);
+        assert!(modulation.beat > 0.0, "onset after silence should beat");
         assert!((0.0..=1.0).contains(&modulation.level));
         assert!((0.0..=1.0).contains(&modulation.bass));
     }
