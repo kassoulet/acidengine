@@ -134,7 +134,7 @@ impl Palette {
     }
 }
 
-fn mix_rgba(a: [u8; 4], b: [u8; 4], t: f32) -> [u8; 4] {
+pub(crate) fn mix_rgba(a: [u8; 4], b: [u8; 4], t: f32) -> [u8; 4] {
     let lerp = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
     [
         lerp(a[0], b[0]),

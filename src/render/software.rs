@@ -9,6 +9,7 @@ use std::path::Path;
 use anyhow::{bail, Result};
 
 use crate::engine::FrameState;
+use crate::palette::mix_rgba;
 use crate::render::image::save_ppm_rgba;
 
 pub struct SoftwareRenderer {
@@ -81,10 +82,13 @@ impl SoftwareRenderer {
                 let lx = ((warped[0] * n as f32) as usize).min(n - 1);
                 let ly = ((warped[1] * n as f32) as usize).min(n - 1);
                 let at = ly * n + lx;
-                let ia = lut_a[at] as f32;
-                let ib = lut_b[at] as f32;
-                let index = (ia + (ib - ia) * mix).round() as usize;
-                let color = self.cycled[index.min(n - 1)];
+                let ca = self.cycled[(lut_a[at] as usize).min(n - 1)];
+                // Blend colours, not indices, to match the GL shader.
+                let color = if mix > 0.0 {
+                    mix_rgba(ca, self.cycled[(lut_b[at] as usize).min(n - 1)], mix)
+                } else {
+                    ca
+                };
                 let offset = out_row + x * 4;
                 self.framebuffer[offset..offset + 4].copy_from_slice(&color);
             }
@@ -129,5 +133,41 @@ mod tests {
         assert_eq!(pixels.len(), 64 * 48 * 4);
         assert!(pixels.chunks_exact(4).all(|p| p[3] == 255));
         assert!(pixels.iter().any(|&v| v != 0));
+    }
+
+    #[test]
+    fn crossfade_blends_colours_not_indices() {
+        // Two LUTs whose indices sit at opposite ends of the (cyclic) palette:
+        // an index blend would land mid-palette, a colour blend between the
+        // two nearly-identical end colours must stay close to them.
+        let size = LutSize::S256;
+        let spec = |p| crate::lut::LutSpec::new(p, size, 1);
+        let a = Arc::new(crate::lut::generate_single(&spec(Pattern::Rings)));
+        let b = Arc::new(crate::lut::generate_single(&spec(Pattern::Waves)));
+        let palette = Arc::new(crate::palette::Palette::generate(PaletteKind::Classic, 256));
+        let mut frame = FrameState {
+            lut_a: a,
+            lut_b: b,
+            mix: 0.5,
+            cycle: 0.0,
+            warp: Warp::default(),
+            palette: Arc::clone(&palette),
+            palette_version: 1,
+            size,
+        };
+        let mut r = SoftwareRenderer::new(16, 16).unwrap();
+        let mixed = r.render(&frame).to_vec();
+        frame.mix = 0.0;
+        let only_a = r.render(&frame).to_vec();
+        frame.mix = 1.0;
+        let only_b = r.render(&frame).to_vec();
+        for i in 0..mixed.len() {
+            let (lo, hi) = (only_a[i].min(only_b[i]), only_a[i].max(only_b[i]));
+            assert!(
+                (lo.saturating_sub(1)..=hi.saturating_add(1)).contains(&mixed[i]),
+                "channel {i}: {} outside [{lo}, {hi}]",
+                mixed[i]
+            );
+        }
     }
 }

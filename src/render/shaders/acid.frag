@@ -26,6 +26,12 @@ uint lut_index(usampler2D lut, vec2 uv) {
     return texelFetch(lut, p, 0).r;
 }
 
+// The palette texture is N x 1 with REPEAT wrapping, i.e. a 1D palette
+// sampled by the cycled index. GLES has no 1D texture target.
+vec4 palette_color(float index) {
+    return texture(u_palette, vec2((index + u_cycle + 0.5) / u_palette_len, 0.5));
+}
+
 void main() {
     vec2 offset = v_uv - u_center;
     vec2 rotated = vec2(
@@ -35,11 +41,12 @@ void main() {
     vec2 uv = fract(u_center + rotated / max(u_zoom, 0.02));
 
     float a = float(lut_index(u_lut_a, uv));
-    float b = float(lut_index(u_lut_b, uv));
-    float index = mix(a, b, clamp(u_mix, 0.0, 1.0));
-
-    // The palette texture is N x 1 with REPEAT wrapping, i.e. a 1D palette
-    // sampled by the cycled index. GLES has no 1D texture target.
-    float u = (index + u_cycle + 0.5) / u_palette_len;
-    frag_color = texture(u_palette, vec2(u, 0.5));
+    // Fully on slot a: skip the second lookup (also the steady state).
+    vec4 color = palette_color(a);
+    if (u_mix > 0.0) {
+        // Blend colours, not indices: index blending sweeps through the whole
+        // palette wherever the two LUTs wrap differently (rainbow flashes).
+        color = mix(color, palette_color(float(lut_index(u_lut_b, uv))), clamp(u_mix, 0.0, 1.0));
+    }
+    frag_color = color;
 }
