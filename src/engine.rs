@@ -235,7 +235,7 @@ impl Engine {
             Command::NextPattern => self.advance_pattern(),
             Command::NextPalette => self.next_palette(),
             Command::TogglePause => self.paused = !self.paused,
-            Command::Faster => self.set_cycle_speed(self.cycle_speed * 1.25),
+            Command::Faster => self.set_cycle_speed(self.cycle_speed.max(0.01) * 1.25),
             Command::Slower => self.set_cycle_speed(self.cycle_speed / 1.25),
             Command::ResetWarp => self.warp = self.home_warp,
             Command::ZoomIn => self.warp.zoom_by(1.12),
@@ -265,7 +265,13 @@ impl Engine {
 
     /// Scale the cross-fade duration (used by the live controls).
     pub fn adjust_crossfade(&mut self, factor: f64) {
-        self.crossfade_secs = (self.crossfade_secs * factor).clamp(0.0, 30.0);
+        // Floor so a 0 start can still be raised (0 * factor stays 0).
+        let base = if factor > 1.0 {
+            self.crossfade_secs.max(0.05)
+        } else {
+            self.crossfade_secs
+        };
+        self.crossfade_secs = (base * factor).clamp(0.0, 30.0);
     }
 
     /// Produce a self-consistent frame snapshot. The audio zoom pulse is
