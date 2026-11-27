@@ -771,17 +771,19 @@ fn pattern_phase(params: PatternParams, x: usize, y: usize, n: usize) -> f64 {
 
     match params {
         PatternParams::Rings(p) => {
-            let wobble = 1.0 + p.wobble * (theta * p.wobble_harmonic + p.phase * TAU).sin();
-            r * wobble * p.frequency + p.twist * theta / TAU + p.phase
+            // Angular multipliers are rounded: a fractional one jumps across the
+            // atan2 seam (negative u axis).
+            let wobble = 1.0 + p.wobble * (theta * p.wobble_harmonic.round() + p.phase * TAU).sin();
+            r * wobble * p.frequency + p.twist.round() * theta / TAU + p.phase
         }
         PatternParams::Tunnel(p) => {
-            p.twist * theta / TAU
+            p.twist.round() * theta / TAU
                 + p.depth / (r + p.near)
                 + p.ripple * (r * p.ripple_frequency - theta).sin()
                 + p.phase
         }
         PatternParams::Rosette(p) => {
-            p.arms * theta / TAU
+            p.arms.round() * theta / TAU
                 + r * p.radial_frequency
                 + p.lobe_amplitude * (p.lobes * r * PI + p.phase * TAU).sin()
         }
@@ -798,26 +800,27 @@ fn pattern_phase(params: PatternParams, x: usize, y: usize, n: usize) -> f64 {
             a + b
         }
         PatternParams::XorGrid(p) => {
-            // Blocky XOR mosaic: cell coordinates are hashed, which gives the
-            // classic hard-edged warp look without per-pixel trigonometry.
-            let cell = ((n as f64 / p.cell_divisor).round() as usize).max(1) as u32;
-            let gx = (x as u32) / cell;
-            let gy = (y as u32) / cell;
-            let h = splitmix64(((gx as u64) << 32) ^ gy as u64 ^ p.seed);
-            (h >> 11) as f64 / (1u64 << 53) as f64
+            // The classic XOR texture: palette index = (gx ^ gy) over square
+            // cells, which draws nested Sierpinski-like blocks. The seed only
+            // picks a bit pattern xor-ed in, shifting which blocks light up.
+            let cell = ((n as f64 / p.cell_divisor).round() as usize).max(1);
+            let cells = n.div_ceil(cell).next_power_of_two();
+            let value = (x / cell) ^ (y / cell) ^ (p.seed as usize & (cells - 1));
+            (value & (cells - 1)) as f64 / cells as f64
         }
         PatternParams::LogSpiral(p) => {
             // Constant-angle spiral: palette offsets act as a continuous zoom
             // because phase is linear in ln(r).
-            (p.tightness * r.max(1e-4).ln() + p.arms * theta) / TAU
+            (p.tightness * r.max(1e-4).ln() + p.arms.round() * theta) / TAU
         }
         PatternParams::Vortex(p) => {
             let twisted = theta + p.alpha / (1.0 + p.beta * r * r);
-            0.5 + 0.5 * (p.radial_freq * r + p.angular_freq * twisted).sin()
+            0.5 + 0.5 * (p.radial_freq * r + p.angular_freq.round() * twisted).sin()
         }
         PatternParams::Kaleidoscope(p) => {
-            let sector = TAU / p.sectors;
-            let phi = ((theta + PI).rem_euclid(sector) - PI / p.sectors).abs();
+            let sectors = p.sectors.round().max(1.0);
+            let sector = TAU / sectors;
+            let phi = ((theta + PI).rem_euclid(sector) - PI / sectors).abs();
             (p.freq_a * r * phi.cos() + p.freq_b * r * phi.sin()).rem_euclid(1.0)
         }
         PatternParams::Starburst(p) => {
@@ -1321,7 +1324,7 @@ impl RingsParams {
             frequency: 5.0 + 7.0 * seed_unit(seed ^ 0x1357_9BDF_2468_ACE0),
             wobble: 0.08,
             wobble_harmonic: 3.0,
-            twist: 0.15,
+            twist: 1.0,
             phase: seed_unit(seed ^ 0xA5A5_5A5A_1234_5678),
         }
     }
@@ -1342,7 +1345,7 @@ impl TunnelParams {
         Self {
             depth: 0.12 + 0.10 * seed_unit(seed ^ 0xA5A5_5A5A_1234_5678),
             near: 0.02,
-            twist: 1.4,
+            twist: 1.0,
             ripple_frequency: 6.0,
             ripple: 0.6,
             phase: seed_unit(seed ^ 0x1357_9BDF_2468_ACE0),
@@ -2423,5 +2426,34 @@ mod tests {
             Pattern::SierpinskiFold
         );
         assert!("nope".parse::<Pattern>().is_err());
+    }
+
+    /// Angular terms must be continuous across the atan2 seam (v = 0, u < 0):
+    /// the phase of the two rows straddling it may differ only by the normal
+    /// pixel-to-pixel gradient.
+    #[test]
+    fn angular_patterns_have_no_seam() {
+        let n = 1024;
+        for pattern in [
+            Pattern::Rings,
+            Pattern::Tunnel,
+            Pattern::Rosette,
+            Pattern::LogSpiral,
+            Pattern::VortexTwist,
+            Pattern::Kaleidoscope,
+        ] {
+            for seed in 0..8 {
+                let params = LutSpec::new(pattern, LutSize::S1024, seed).params;
+                for x in (0..n / 2 - 64).step_by(8) {
+                    let a = pattern_phase(params, x, n / 2 - 1, n).rem_euclid(1.0);
+                    let b = pattern_phase(params, x, n / 2, n).rem_euclid(1.0);
+                    let d = (a - b).abs();
+                    assert!(
+                        d.min(1.0 - d) < 0.08,
+                        "{pattern} seed {seed} x {x}: seam jump {d}"
+                    );
+                }
+            }
+        }
     }
 }

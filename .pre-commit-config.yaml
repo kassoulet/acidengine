@@ -1,3 +1,4 @@
+default_install_hook_types: [pre-commit, commit-msg]
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
@@ -37,3 +38,9 @@ repos:
         files: ^(src/(lut|palette|gallery|engine|render/(software|image))\.rs|Cargo\.(toml|lock))$
         pass_filenames: false
         require_serial: true
+      # Project rule: commits carry no co-author trailer.
+      - id: no-co-author
+        name: no co-author trailer
+        entry: bash -c '! grep -iqE "^co-authored-by:" "$1" || { echo "remove the Co-Authored-By trailer"; exit 1; }' --
+        language: system
+        stages: [commit-msg]
