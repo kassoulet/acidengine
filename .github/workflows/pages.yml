@@ -3,7 +3,7 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: [docs/gallery/**, .github/workflows/pages.yml]
+    paths: [src/**, web/**, docs/gallery/**, Cargo.toml, Cargo.lock, .github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:
@@ -23,9 +23,22 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: jetli/wasm-pack-action@v0.4.0
+      - name: Build the web player
+        run: wasm-pack build --release --target web --out-dir web/pkg --no-default-features --features web
+      - name: Assemble site (player at /, gallery at /gallery/)
+        run: |
+          mkdir -p site/pkg
+          cp web/index.html site/
+          cp web/pkg/acidengine.js web/pkg/acidengine_bg.wasm site/pkg/
+          cp -r docs/gallery site/gallery
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs/gallery
+          path: site
       - id: deployment
         uses: actions/deploy-pages@v4

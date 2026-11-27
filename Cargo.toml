@@ -2,7 +2,7 @@
 name = "acidengine"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.74"
+rust-version = "1.77"
 description = "High-frame-rate procedural AcidWarp-style visual synthesis for Raspberry Pi 4/5"
 license = "MIT"
 readme = "README.md"
@@ -10,6 +10,8 @@ readme = "README.md"
 [lib]
 name = "acidengine"
 path = "src/lib.rs"
+# cdylib is for the wasm-pack web build (`web` feature).
+crate-type = ["rlib", "cdylib"]
 
 [[bin]]
 name = "acidengine"
@@ -42,7 +44,12 @@ raw-window-handle = { version = "0.6.2", optional = true }
 libc = { version = "0.2.191", optional = true }
 png = "0.18"
 
+# Browser build (wasm32 + WebGL2): `wasm-pack build --target web --no-default-features --features web`.
+wasm-bindgen = { version = "0.2", optional = true }
+web-sys = { version = "0.3", optional = true, features = ["HtmlCanvasElement", "WebGl2RenderingContext"] }
+
 [features]
+web = ["dep:glow", "dep:wasm-bindgen", "dep:web-sys"]
 default = ["gl"]
 gl = ["dep:glow", "dep:glutin", "dep:glutin-winit", "dep:winit"]
 # Compositor-free output on Linux via DRM/KMS + GBM + EGL (console / Raspberry Pi OS Lite).

@@ -7,7 +7,7 @@
 pub mod image;
 pub mod software;
 
-#[cfg(any(feature = "gl", feature = "kms"))]
+#[cfg(any(feature = "gl", feature = "kms", feature = "web"))]
 pub mod gl_core;
 
 #[cfg(feature = "gl")]

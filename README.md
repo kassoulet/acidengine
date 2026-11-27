@@ -5,7 +5,7 @@ Raspberry Pi 4 and Pi 5 (and any Linux box with EGL/GLES).
 
 [![Effects gallery](docs/gallery/contact-sheet.png)](docs/gallery/README.md)
 
-**[Live gallery](https://kassoulet.github.io/acidengine/)** · **[Gallery on GitHub](docs/gallery/README.md)** — every pattern and palette, regenerated on commit.
+**[Run it in your browser](https://kassoulet.github.io/acidengine/)** · **[Effects gallery](https://kassoulet.github.io/acidengine/gallery/)** — every pattern and palette, regenerated on commit.
 
 The animation path is a spatial phase LUT plus palette cycling:
 
@@ -195,6 +195,19 @@ let palette cycling animate the level sets:
 - `voronoi` — cellular noise mapped through F1 and the F2 − F1 cell-wall distance.
 
 `--list` prints the canonical names; aliases such as `vortex_twist`, `hyperbolic_kaleidoscope`, `domain_warp_grid`, `diamond_rings`, `orbit_trap_fold`, `smooth_mandelbrot`, `julia_set`, `burning_ship`, `mandelbox_fold`, `apollonian_inversion` and `sierpinski_fold`, `newton_basins`, `phoenix_fractal`, `clouds` and `cellular` are accepted as well.
+
+## Web version
+
+The same LUT generators, palettes and GLES shader run in the browser
+(WASM + WebGL2) at <https://kassoulet.github.io/acidengine/>, with live
+controls for pattern, palette, LUT size, cycle speed, cross-fade, auto-change,
+seed and every pattern parameter (state is kept in the URL hash). Without
+threads, LUTs are generated a few rows per frame and cross-faded in.
+
+```bash
+wasm-pack build --release --target web --out-dir web/pkg --no-default-features --features web
+python3 -m http.server -d web   # then open http://localhost:8000
+```
 
 ## Effects gallery
 

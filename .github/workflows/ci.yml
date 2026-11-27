@@ -31,6 +31,18 @@ jobs:
       - run: cargo test --release
       - run: cargo build --release --no-default-features
 
+  # Browser build (wasm32 + WebGL2); the Pages workflow ships it.
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --target wasm32-unknown-unknown --no-default-features --features web -- -D warnings
+
   # The kms feature links libdrm/libgbm/EGL; run its tests (clippy is in prek).
   kms:
     runs-on: ubuntu-latest

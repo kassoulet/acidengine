@@ -19,6 +19,8 @@ pub mod kms_app;
 pub mod lut;
 pub mod palette;
 pub mod render;
+#[cfg(all(feature = "web", target_arch = "wasm32"))]
+pub mod web;
 pub mod worker;
 
 pub use engine::{Command, Engine, EngineConfig, FrameState};

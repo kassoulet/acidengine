@@ -256,6 +256,12 @@ impl LutSpec {
         }
     }
 
+    /// `Debug` dump of the resolved parameters (the web UI reads current
+    /// slider values from it, so the pattern structs need no getters).
+    pub fn params_debug(&self) -> String {
+        format!("{:?}", self.params)
+    }
+
     /// Build a spec with per-pattern parameter overrides applied. Defaults not
     /// mentioned by the overrides still come from `seed`.
     pub fn with_overrides(
@@ -594,6 +600,12 @@ pub struct SpatialLut {
 }
 
 impl SpatialLut {
+    /// Wrap indices produced by [`fill_rows`].
+    pub fn from_parts(spec: LutSpec, indices: Vec<u16>) -> Self {
+        assert_eq!(indices.len(), spec.size.dimension().pow(2));
+        Self { spec, indices }
+    }
+
     pub fn spec(&self) -> LutSpec {
         self.spec
     }
@@ -681,6 +693,24 @@ pub fn generate(spec: &LutSpec) -> SpatialLut {
     SpatialLut {
         spec: *spec,
         indices,
+    }
+}
+
+/// Fill rows `y0..y1` of `indices` (an `n * n` buffer) so callers without
+/// threads (the web build) can spread generation over several frames.
+pub fn fill_rows(spec: &LutSpec, indices: &mut [u16], y0: usize, y1: usize) {
+    let n = spec.size.dimension();
+    for y in y0..y1 {
+        fill_row(*spec, y, &mut indices[y * n..(y + 1) * n], n);
+    }
+}
+
+/// Valid `--param` range of `key` for `pattern`, read from the same
+/// validation `set` performs (an out-of-range probe reports its bounds).
+pub fn parameter_range(pattern: Pattern, key: &str) -> Option<(f64, f64)> {
+    match PatternParams::from_seed(pattern, 0).set(key, f64::MAX) {
+        Err(ParamError::OutOfRange { min, max, .. }) => Some((min, max)),
+        _ => None,
     }
 }
 

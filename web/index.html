@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>acidengine</title>
+<style>
+:root { color-scheme: dark; --bg:#0a0a0e; --panel:rgba(16,16,24,.88); --text:#e8e8f0; --muted:#8d8da0; --accent:#7df9ff; }
+* { box-sizing: border-box; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; overflow:hidden; }
+canvas { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab; }
+canvas:active { cursor:grabbing; }
+#panel { position:fixed; top:12px; right:12px; width:min(300px, calc(100vw - 24px)); max-height:calc(100vh - 24px); overflow:auto; padding:12px 14px; background:var(--panel); border:1px solid #2a2a38; border-radius:12px; backdrop-filter:blur(8px); }
+#panel.hidden { display:none; }
+h1 { margin:0 0 .5rem; font-size:1rem; letter-spacing:-.01em; display:flex; justify-content:space-between; align-items:baseline; }
+h1 a, .links a { color:var(--accent); font-size:.8rem; font-weight:400; text-decoration:none; }
+h2 { margin:.9rem 0 .3rem; font-size:.75rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:600; }
+label { display:grid; grid-template-columns:1fr auto; gap:.1rem .5rem; margin:.45rem 0; font-size:.85rem; }
+label output { color:var(--muted); font-variant-numeric:tabular-nums; }
+label > select, label > input[type=range], label > .row { grid-column:1 / -1; }
+select, input[type=number], button { background:#1c1c28; color:var(--text); border:1px solid #33334a; border-radius:6px; padding:.3rem .5rem; font:inherit; }
+input[type=range] { width:100%; accent-color:var(--accent); }
+.row { display:flex; gap:.4rem; flex-wrap:wrap; margin:.5rem 0; }
+.row > * { flex:1; }
+button { cursor:pointer; }
+button:hover { border-color:var(--accent); }
+#toggle { position:fixed; top:12px; right:12px; z-index:2; display:none; }
+#panel.hidden ~ #toggle { display:block; }
+#error { color:#ff8a8a; font-size:.8rem; min-height:1.1em; }
+#status { position:fixed; left:12px; bottom:10px; color:var(--muted); font-size:.75rem; pointer-events:none; text-shadow:0 0 4px #000; }
+#fatal { position:fixed; inset:0; display:none; place-items:center; text-align:center; padding:2rem; }
+.keys { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="fatal"></div>
+<div id="status"></div>
+<aside id="panel">
+  <h1>acidengine <span class="links"><a href="gallery/">gallery</a> · <a href="https://github.com/kassoulet/acidengine">source</a></span></h1>
+  <label>Pattern <select id="pattern"></select></label>
+  <label>Palette <select id="palette"></select></label>
+  <label>LUT resolution <select id="size"><option>256</option><option selected>1024</option></select></label>
+  <label>Cycle speed <output id="speed-o"></output><input id="speed" type="range" min="0" max="2" step="0.01" value="0.12"></label>
+  <label>Cross-fade (s) <output id="fade-o"></output><input id="fade" type="range" min="0" max="10" step="0.1" value="1.8"></label>
+  <label>Auto-change (s, 0 = off) <output id="auto-o"></output><input id="auto" type="range" min="0" max="60" step="1" value="0"></label>
+  <div class="row">
+    <input id="seed" type="number" min="0" max="4294967295" step="1" value="1" title="seed">
+    <button id="dice" title="random seed">🎲 Random</button>
+  </div>
+  <div class="row">
+    <button id="pause">Pause</button><button id="next">Next pattern</button>
+  </div>
+  <div class="row">
+    <button id="reset">Reset view</button><button id="shot">Screenshot</button><button id="full">Fullscreen</button>
+  </div>
+  <h2>Pattern parameters</h2>
+  <div id="params"></div>
+  <div class="row"><button id="params-reset">Reset parameters</button></div>
+  <div id="error"></div>
+  <div class="keys">Drag = pan · wheel = zoom · Space pause · N pattern · P palette · [ ] speed · R reset · S shot · F fullscreen · H hide panel</div>
+</aside>
+<button id="toggle">Settings</button>
+<script type="module">
+import init, { Player } from "./pkg/acidengine.js";
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("gl");
+const errBox = $("error");
+const fatal = (msg) => { const f = $("fatal"); f.style.display = "grid"; f.textContent = msg; };
+const showErr = (e) => { errBox.textContent = String(e?.message ?? e); };
+
+// ---- state kept in the URL hash so a view can be shared ----
+const hash = new URLSearchParams(location.hash.slice(1));
+const num = (k, d) => (hash.has(k) && Number.isFinite(+hash.get(k)) ? +hash.get(k) : d);
+const saved = { params: {} };
+for (const kv of (hash.get("pm") ?? "").split(",").filter(Boolean)) {
+  const [k, v] = kv.split(":"); if (Number.isFinite(+v)) saved.params[k] = +v;
+}
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+  canvas.height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+}
+
+let player, zoom = 1, lastPattern = "";
+try {
+  await init();
+  resize();
+  player = new Player(canvas, num("size", 1024) === 256 ? 256 : 1024, num("seed", 1) >>> 0);
+} catch (e) {
+  fatal("Could not start acidengine: " + (e?.message ?? e) + ". A browser with WebGL2 is required.");
+  throw e;
+}
+
+const fill = (sel, items) => { sel.innerHTML = ""; for (const i of items) sel.add(new Option(i, i)); };
+fill($("pattern"), Player.patterns());
+fill($("palette"), Player.palettes());
+
+const guard = (fn) => (...a) => { try { errBox.textContent = ""; return fn(...a); } catch (e) { showErr(e); } };
+const bind = (id, out, fn, fmt = (v) => v) => {
+  const el = $(id);
+  const apply = guard(() => { fn(+el.value); if (out) $(out).textContent = fmt(+el.value); });
+  el.addEventListener("input", apply);
+  return apply;
+};
+
+$("size").value = String(num("size", 1024) === 256 ? 256 : 1024);
+if (hash.has("palette")) $("palette").value = hash.get("palette");
+$("speed").value = num("speed", 0.12); $("fade").value = num("fade", 1.8); $("auto").value = num("auto", 0);
+$("seed").value = num("seed", 1) >>> 0;
+
+$("pattern").addEventListener("change", guard(() => player.set_pattern($("pattern").value)));
+$("palette").addEventListener("change", guard(() => player.set_palette($("palette").value)));
+$("size").addEventListener("change", guard(() => { player.set_lut_size(+$("size").value); }));
+bind("speed", "speed-o", (v) => player.set_cycle_speed(v), (v) => v.toFixed(2))();
+bind("fade", "fade-o", (v) => player.set_crossfade(v), (v) => v.toFixed(1))();
+bind("auto", "auto-o", (v) => player.set_auto_change(v), (v) => (v ? v + " s" : "off"))();
+$("seed").addEventListener("change", guard(() => player.set_seed(+$("seed").value >>> 0)));
+$("dice").addEventListener("click", guard(() => {
+  const s = Math.floor(Math.random() * 1e6); $("seed").value = s; player.set_seed(s);
+}));
+
+let paused = false;
+const setPaused = (p) => { paused = p; player.set_paused(p); $("pause").textContent = p ? "Resume" : "Pause"; };
+const nextPalette = () => { const s = $("palette"); s.selectedIndex = (s.selectedIndex + 1) % s.length; s.dispatchEvent(new Event("change")); };
+const resetView = () => { player.reset_warp(); zoom = 1; };
+const screenshot = () => {
+  player.tick(0); // redraw in this task so the drawing buffer is still readable
+  canvas.toBlob((b) => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `acidengine-${$("pattern").value}.png`; a.click(); });
+};
+const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+
+$("pause").addEventListener("click", () => setPaused(!paused));
+$("next").addEventListener("click", guard(() => player.next_pattern()));
+$("reset").addEventListener("click", resetView);
+$("shot").addEventListener("click", screenshot);
+$("full").addEventListener("click", fullscreen);
+$("params-reset").addEventListener("click", () => { player.reset_params(); lastPattern = ""; });
+$("toggle").addEventListener("click", () => $("panel").classList.remove("hidden"));
+
+// ---- pattern parameter sliders, rebuilt whenever the pattern changes ----
+function buildParams() {
+  const box = $("params"); box.innerHTML = "";
+  for (const line of player.param_info().split("\n").filter(Boolean)) {
+    const [key, min, max, value] = line.split(",");
+    const lo = +min, hi = +max;
+    const label = document.createElement("label");
+    const out = document.createElement("output");
+    const input = document.createElement("input");
+    input.type = "range"; input.min = lo; input.max = hi; input.step = (hi - lo) / 1000; input.value = value;
+    const show = () => { out.textContent = (+input.value).toPrecision(3).replace(/\.?0+$/, ""); };
+    show(); label.append(key, out, input);
+    input.addEventListener("input", guard(() => { show(); player.set_param(key, +input.value); }));
+    box.append(label);
+  }
+}
+
+// ---- input ----
+let drag = null;
+canvas.addEventListener("pointerdown", (e) => { drag = e; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener("pointerup", () => { drag = null; });
+canvas.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  player.pan_by(-(e.clientX - drag.clientX) / canvas.clientWidth / zoom, -(e.clientY - drag.clientY) / canvas.clientHeight / zoom);
+  drag = e;
+});
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const f = Math.exp(-e.deltaY * 0.0015);
+  zoom = Math.min(32, Math.max(0.1, zoom * f)); player.zoom_by(f);
+}, { passive: false });
+addEventListener("keydown", (e) => {
+  if (e.target.matches("input[type=number], select")) return;
+  const k = e.key.toLowerCase(), sp = $("speed");
+  const bump = (el, d) => { el.value = +el.value + d; el.dispatchEvent(new Event("input")); };
+  const step = 1 / 64 / zoom;
+  if (k === " ") { e.preventDefault(); setPaused(!paused); }
+  else if (k === "n") player.next_pattern();
+  else if (k === "p") nextPalette();
+  else if (k === "[") bump(sp, -0.05);
+  else if (k === "]") bump(sp, 0.05);
+  else if (k === "r") resetView();
+  else if (k === "s") screenshot();
+  else if (k === "f") fullscreen();
+  else if (k === "h") $("panel").classList.toggle("hidden");
+  else if (k === "+" || k === "=") { zoom = Math.min(32, zoom * 1.12); player.zoom_by(1.12); }
+  else if (k === "-") { zoom = Math.max(0.1, zoom / 1.12); player.zoom_by(1 / 1.12); }
+  else if (k === "arrowleft") player.pan_by(-step, 0);
+  else if (k === "arrowright") player.pan_by(step, 0);
+  else if (k === "arrowup") player.pan_by(0, -step);
+  else if (k === "arrowdown") player.pan_by(0, step);
+});
+addEventListener("resize", resize);
+
+// ---- main loop ----
+const apply = () => {
+  if (hash.has("pattern")) try { player.set_pattern(hash.get("pattern")); } catch {}
+  for (const [k, v] of Object.entries(saved.params)) {
+    const [pat, key] = k.split(".");
+    if (pat === (hash.get("pattern") ?? "rings")) try { player.set_param(key, v); } catch {}
+  }
+  if (hash.has("palette")) try { player.set_palette(hash.get("palette")); } catch {}
+};
+apply();
+
+let prev = performance.now(), frames = 0, fpsT = prev, fps = 0, hashT = 0;
+function frame(now) {
+  const dt = (now - prev) / 1000; prev = now;
+  try { player.tick(dt); } catch (e) { fatal("Render error: " + (e?.message ?? e)); return; }
+  if (player.pattern() !== lastPattern) {
+    lastPattern = player.pattern(); $("pattern").value = lastPattern; buildParams();
+  }
+  frames++;
+  if (now - fpsT > 500) { fps = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; $("status").textContent = `${fps} fps · ${lastPattern}${player.busy() ? " · generating…" : ""}`; }
+  if (now - hashT > 1000) {
+    hashT = now;
+    const h = new URLSearchParams({ pattern: lastPattern, palette: $("palette").value, size: $("size").value, seed: $("seed").value, speed: $("speed").value, fade: $("fade").value, auto: $("auto").value });
+    history.replaceState(null, "", "#" + h);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
