@@ -163,6 +163,16 @@ pub struct Args {
     #[arg(long, value_name = "PATH")]
     pub dump_frame: Option<PathBuf>,
 
+    /// Render a deterministic gallery of every effect into DIR and exit.
+    /// Without DIR, writes to docs/gallery.
+    #[arg(
+        long,
+        value_name = "DIR",
+        num_args = 0..=1,
+        default_missing_value = "docs/gallery"
+    )]
+    pub gallery: Option<PathBuf>,
+
     /// Measure LUT generation (1 vs N threads), upload staging and frame times
     #[arg(long)]
     pub benchmark: bool,
@@ -262,6 +272,24 @@ pub fn run() -> Result<()> {
     }
     if args.list_params {
         print_params();
+        return Ok(());
+    }
+    if let Some(dir) = &args.gallery {
+        let config = crate::gallery::GalleryConfig {
+            dir: dir.clone(),
+            size: args.lut,
+            seed: args.seed,
+            overrides: args.pattern_overrides()?,
+            ..crate::gallery::GalleryConfig::default()
+        };
+        let summary = crate::gallery::render(&config)?;
+        println!(
+            "wrote {} effects and {} palettes to {} (contact sheet {})",
+            summary.effects,
+            summary.palettes,
+            summary.dir.display(),
+            summary.contact_sheet.display()
+        );
         return Ok(());
     }
     if args.benchmark {
@@ -684,6 +712,15 @@ mod tests {
 
         let bad = Args::try_parse_from(["acidengine", "--param", "mandelbrot.nope=1"]).unwrap();
         assert!(bad.pattern_overrides().is_err());
+    }
+
+    #[test]
+    fn gallery_flag_accepts_an_optional_directory() {
+        let args = Args::try_parse_from(["acidengine", "--gallery"]).unwrap();
+        assert_eq!(args.gallery, Some(PathBuf::from("docs/gallery")));
+
+        let args = Args::try_parse_from(["acidengine", "--gallery", "out/gallery"]).unwrap();
+        assert_eq!(args.gallery, Some(PathBuf::from("out/gallery")));
     }
 
     #[test]

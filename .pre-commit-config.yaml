@@ -28,3 +28,12 @@ repos:
         language: system
         files: ^(src/render/(kms|gl_core)\.rs|src/kms_app\.rs|Cargo\.toml)$
         pass_filenames: false
+      # Keep the committed README/HTML gallery in sync with the generators.
+      # The script stages docs/gallery before the commit is created.
+      - id: effects-gallery
+        name: effects gallery
+        entry: scripts/update-effects-gallery.sh
+        language: system
+        files: ^(src/(lut|palette|gallery|engine|render/(software|image))\.rs|Cargo\.(toml|lock))$
+        pass_filenames: false
+        require_serial: true

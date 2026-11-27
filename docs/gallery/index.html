@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>acidengine effects gallery</title>
+<style>
+:root { color-scheme: dark; --bg:#0a0a0e; --panel:#15151d; --text:#e8e8f0; --muted:#8d8da0; --accent:#7df9ff; }
+* { box-sizing: border-box; }
+body { margin:0; padding:2rem; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; }
+h1,h2 { font-weight:600; letter-spacing:-.02em; }
+h1 { margin:0 0 .25rem; font-size:1.8rem; }
+p { color:var(--muted); max-width:70ch; }
+code { color:var(--accent); }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:1rem; margin:1.5rem 0 2.5rem; }
+figure { margin:0; background:var(--panel); border:1px solid #252532; border-radius:10px; overflow:hidden; }
+figure img { display:block; width:100%; height:auto; aspect-ratio:16/9; }
+figcaption { display:flex; justify-content:space-between; gap:.5rem; padding:.55rem .7rem; font-size:.9rem; }
+figcaption span { color:var(--muted); }
+.palettes { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:1rem; }
+.palettes figure img { aspect-ratio:auto; }
+a { color:inherit; }
+</style>
+</head>
+<body>
+<h1>acidengine effects gallery</h1>
+<p>21 patterns rendered by the software renderer at LUT 256 from seed 1. Refresh with <code>acidengine --gallery docs/gallery</code>.</p>
+<section class="grid">
+<figure><a href="rings.png"><img src="rings.png" alt="rings pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>rings</strong><span>classic</span></figcaption></figure>
+<figure><a href="tunnel.png"><img src="tunnel.png" alt="tunnel pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>tunnel</strong><span>sunset</span></figcaption></figure>
+<figure><a href="rosette.png"><img src="rosette.png" alt="rosette pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>rosette</strong><span>ice</span></figcaption></figure>
+<figure><a href="moire.png"><img src="moire.png" alt="moire pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>moire</strong><span>neon</span></figcaption></figure>
+<figure><a href="waves.png"><img src="waves.png" alt="waves pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>waves</strong><span>mono</span></figcaption></figure>
+<figure><a href="xorgrid.png"><img src="xorgrid.png" alt="xorgrid pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>xorgrid</strong><span>harmonic</span></figcaption></figure>
+<figure><a href="logspiral.png"><img src="logspiral.png" alt="logspiral pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>logspiral</strong><span>classic</span></figcaption></figure>
+<figure><a href="vortex.png"><img src="vortex.png" alt="vortex pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>vortex</strong><span>sunset</span></figcaption></figure>
+<figure><a href="kaleidoscope.png"><img src="kaleidoscope.png" alt="kaleidoscope pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>kaleidoscope</strong><span>ice</span></figcaption></figure>
+<figure><a href="starburst.png"><img src="starburst.png" alt="starburst pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>starburst</strong><span>neon</span></figcaption></figure>
+<figure><a href="domainwarp.png"><img src="domainwarp.png" alt="domainwarp pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>domainwarp</strong><span>mono</span></figcaption></figure>
+<figure><a href="plasma.png"><img src="plasma.png" alt="plasma pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>plasma</strong><span>harmonic</span></figcaption></figure>
+<figure><a href="lissajous.png"><img src="lissajous.png" alt="lissajous pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>lissajous</strong><span>classic</span></figcaption></figure>
+<figure><a href="diamond.png"><img src="diamond.png" alt="diamond pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>diamond</strong><span>sunset</span></figcaption></figure>
+<figure><a href="orbit.png"><img src="orbit.png" alt="orbit pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>orbit</strong><span>ice</span></figcaption></figure>
+<figure><a href="mandelbrot.png"><img src="mandelbrot.png" alt="mandelbrot pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>mandelbrot</strong><span>neon</span></figcaption></figure>
+<figure><a href="julia.png"><img src="julia.png" alt="julia pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>julia</strong><span>mono</span></figcaption></figure>
+<figure><a href="burningship.png"><img src="burningship.png" alt="burningship pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>burningship</strong><span>harmonic</span></figcaption></figure>
+<figure><a href="mandelbox.png"><img src="mandelbox.png" alt="mandelbox pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>mandelbox</strong><span>classic</span></figcaption></figure>
+<figure><a href="apollonian.png"><img src="apollonian.png" alt="apollonian pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>apollonian</strong><span>sunset</span></figcaption></figure>
+<figure><a href="sierpinski.png"><img src="sierpinski.png" alt="sierpinski pattern" width="192" height="108" loading="lazy"></a><figcaption><strong>sierpinski</strong><span>ice</span></figcaption></figure>
+</section>
+<h2>Palettes</h2>
+<section class="palettes">
+<figure><a href="palette-classic.png"><img src="palette-classic.png" alt="classic palette" width="256" height="28" loading="lazy"></a><figcaption><strong>classic</strong></figcaption></figure>
+<figure><a href="palette-sunset.png"><img src="palette-sunset.png" alt="sunset palette" width="256" height="28" loading="lazy"></a><figcaption><strong>sunset</strong></figcaption></figure>
+<figure><a href="palette-ice.png"><img src="palette-ice.png" alt="ice palette" width="256" height="28" loading="lazy"></a><figcaption><strong>ice</strong></figcaption></figure>
+<figure><a href="palette-neon.png"><img src="palette-neon.png" alt="neon palette" width="256" height="28" loading="lazy"></a><figcaption><strong>neon</strong></figcaption></figure>
+<figure><a href="palette-mono.png"><img src="palette-mono.png" alt="mono palette" width="256" height="28" loading="lazy"></a><figcaption><strong>mono</strong></figcaption></figure>
+<figure><a href="palette-harmonic.png"><img src="palette-harmonic.png" alt="harmonic palette" width="256" height="28" loading="lazy"></a><figcaption><strong>harmonic</strong></figcaption></figure>
+</section>
+</body>
+</html>

@@ -84,6 +84,7 @@ acidengine [OPTIONS]
 --headless                software-render a fixed number of frames, no window
 --frames <N>              frames for headless/benchmark mode (default 300)
 --dump-frame <PATH>       write one PPM frame and exit
+--gallery [DIR]           render every effect and palette into DIR (default docs/gallery)
 --benchmark               LUT/upload/frame benchmark
 --stats                   print FPS once per second in window mode
 --list                    list patterns and palettes
@@ -137,6 +138,7 @@ src/
   palette.rs         cyclic multi-stop/harmonic palettes, interpolation, sampling
   worker.rs          dedicated Rayon pool, cancellable LUT jobs, prefetch slot
   engine.rs          cycling, auto pattern changes, double-buffered cross-fades
+  gallery.rs         deterministic effect thumbnails, contact sheet, HTML/Markdown
   audio.rs           WAV decode, radix-2 FFT, bass/beat modulation
   render/
     gl_core.rs       windowing-independent GLES 3.0 draw path (shared)
@@ -184,6 +186,20 @@ let palette cycling animate the level sets:
   the minimum orbit-trap distance.
 
 `--list` prints the canonical names; aliases such as `vortex_twist`, `hyperbolic_kaleidoscope`, `domain_warp_grid`, `diamond_rings`, `orbit_trap_fold`, `smooth_mandelbrot`, `julia_set`, `burning_ship`, `mandelbox_fold`, `apollonian_inversion` and `sierpinski_fold` are accepted as well.
+
+## Effects gallery
+
+Every built-in pattern rendered by the software renderer from the same
+256-entry LUT and seed:
+
+[![Effects gallery contact sheet](docs/gallery/contact-sheet.png)](docs/gallery/README.md)
+
+The committed [`docs/gallery`](docs/gallery) directory contains the contact
+sheet, one PNG per effect, palette strips, and a
+[self-contained HTML page](docs/gallery/index.html). `acidengine --gallery
+[DIR]` regenerates it deterministically. The `effects-gallery` pre-commit hook
+runs that command and stages the result whenever a generator, palette or the
+software renderer changes, so the gallery never drifts from the code.
 
 ### Pattern parameters
 
