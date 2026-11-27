@@ -68,7 +68,8 @@ acidengine [OPTIONS]
 --pattern <NAME|random>   rings, tunnel, rosette, moire, waves, xorgrid, logspiral,
                           vortex, kaleidoscope, starburst, domainwarp, plasma,
                           lissajous, diamond, orbit, mandelbrot, julia,
-                          burningship, mandelbox, apollonian, sierpinski
+                          burningship, mandelbox, apollonian, sierpinski,
+                          newton, phoenix, fbm, voronoi
 --palette <NAME>          classic, sunset, ice, neon, mono, harmonic
 --cycle-speed <CYCLES>    palette cycles per second (default 0.12)
 --crossfade <SECONDS>     pattern cross-fade duration (default 1.8)
@@ -138,7 +139,7 @@ are a portable baseline.
 src/
   main.rs            thin binary entry point
   lib.rs             module exports
-  lut.rs             LUT sizes, u16 buffers, 21 pattern generators, warp transform
+  lut.rs             LUT sizes, u16 buffers, 25 pattern generators, warp transform
   palette.rs         cyclic multi-stop/harmonic palettes, interpolation, sampling
   worker.rs          dedicated Rayon pool, cancellable LUT jobs, prefetch slot
   engine.rs          cycling, auto pattern changes, double-buffered cross-fades
@@ -188,8 +189,12 @@ let palette cycling animate the level sets:
   through the minimum distance to the inversion circle.
 - `sierpinski` — triangle reflection folds with an outward scale, mapped through
   the minimum orbit-trap distance.
+- `newton` — Newton basins of z^n − 1 (n = 3–8): converged root plus banded iteration count.
+- `phoenix` — Phoenix fractal z² + c + p·z_prev with a smooth escape count.
+- `fbm` — fractal value noise, blendable towards ridged noise.
+- `voronoi` — cellular noise mapped through F1 and the F2 − F1 cell-wall distance.
 
-`--list` prints the canonical names; aliases such as `vortex_twist`, `hyperbolic_kaleidoscope`, `domain_warp_grid`, `diamond_rings`, `orbit_trap_fold`, `smooth_mandelbrot`, `julia_set`, `burning_ship`, `mandelbox_fold`, `apollonian_inversion` and `sierpinski_fold` are accepted as well.
+`--list` prints the canonical names; aliases such as `vortex_twist`, `hyperbolic_kaleidoscope`, `domain_warp_grid`, `diamond_rings`, `orbit_trap_fold`, `smooth_mandelbrot`, `julia_set`, `burning_ship`, `mandelbox_fold`, `apollonian_inversion` and `sierpinski_fold`, `newton_basins`, `phoenix_fractal`, `clouds` and `cellular` are accepted as well.
 
 ## Effects gallery
 
@@ -250,6 +255,10 @@ Keys and accepted ranges (angles are radians; `iterations`, `sectors`,
 | `mandelbox` | `sigma` 1.01–8, `translate_u`/`translate_v` −4–4, `iterations` 1–64, `beta` 0.0001–4 (cycle density), `rotation` −2π–2π |
 | `apollonian` | `a`/`b` −2–2, `r_inv` 0.001–4, `iterations` 1–64, `kappa` 0–256, `rotation` −2π–2π |
 | `sierpinski` | `vertex_u`/`vertex_v` −4–4, `iterations` 1–24, `gamma` 0–64, `rotation` −2π–2π |
+| `newton` | `degree` 3–8, `scale` 0.001–8, `rotation` −2π–2π, `max_iter` 8–4096, `alpha` 0.0001–4 |
+| `phoenix` | `c_re` −2–2, `memory` −1–1, `scale` 0.001–8, `rotation` −2π–2π, `max_iter` 8–4096, `alpha` 0.0001–4 |
+| `fbm` | `frequency` 0.1–32, `octaves` 1–10, `gain` 0–1, `ridge` 0–1, `bands` 0–16 |
+| `voronoi` | `frequency` 0.5–64, `jitter` 0–1, `alpha` 0–16, `beta` 0–16 |
 
 `alpha` is the cycle density `fract(alpha * nu)` for the escape-time fields;
 `scale` is the half-width of the sampled complex window (smaller zooms in);

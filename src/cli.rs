@@ -63,7 +63,7 @@ pub struct Args {
 
     /// Initial pattern (rings, tunnel, rosette, moire, waves, xorgrid, logspiral,
     /// vortex, kaleidoscope, starburst, domainwarp, plasma, lissajous, diamond,
-    /// orbit, mandelbrot, julia, burningship, mandelbox, apollonian, sierpinski)
+    /// orbit, mandelbrot, julia, burningship, mandelbox, apollonian, sierpinski, newton, phoenix, fbm, voronoi)
     /// or "random"
     #[arg(long, value_name = "NAME", default_value = "rings")]
     pub pattern: PatternChoice,

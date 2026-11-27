@@ -102,10 +102,14 @@ pub enum Pattern {
     MandelboxFold,
     ApollonianInversion,
     SierpinskiFold,
+    Newton,
+    Phoenix,
+    ValueFbm,
+    Voronoi,
 }
 
 impl Pattern {
-    pub const ALL: [Pattern; 21] = [
+    pub const ALL: [Pattern; 25] = [
         Pattern::Rings,
         Pattern::Tunnel,
         Pattern::Rosette,
@@ -127,6 +131,10 @@ impl Pattern {
         Pattern::MandelboxFold,
         Pattern::ApollonianInversion,
         Pattern::SierpinskiFold,
+        Pattern::Newton,
+        Pattern::Phoenix,
+        Pattern::ValueFbm,
+        Pattern::Voronoi,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -152,6 +160,10 @@ impl Pattern {
             Pattern::MandelboxFold => "mandelbox",
             Pattern::ApollonianInversion => "apollonian",
             Pattern::SierpinskiFold => "sierpinski",
+            Pattern::Newton => "newton",
+            Pattern::Phoenix => "phoenix",
+            Pattern::ValueFbm => "fbm",
+            Pattern::Voronoi => "voronoi",
         }
     }
 
@@ -209,6 +221,10 @@ impl FromStr for Pattern {
             "sierpinski" | "sierpinskifold" | "trianglefold" | "sierpinskigasket" => {
                 Ok(Pattern::SierpinskiFold)
             }
+            "newton" | "newtonbasins" | "basins" => Ok(Pattern::Newton),
+            "phoenix" | "phoenixfractal" => Ok(Pattern::Phoenix),
+            "fbm" | "valuefbm" | "noise" | "clouds" => Ok(Pattern::ValueFbm),
+            "voronoi" | "cells" | "cellular" => Ok(Pattern::Voronoi),
             other => Err(PatternError(other.to_owned())),
         }
     }
@@ -216,7 +232,7 @@ impl FromStr for Pattern {
 
 #[derive(Debug, Error)]
 #[error(
-    "unknown pattern {0:?}; expected one of rings, tunnel, rosette, moire, waves, xorgrid, logspiral, vortex, kaleidoscope, starburst, domainwarp, plasma, lissajous, diamond, orbit, mandelbrot, julia, burningship, mandelbox, apollonian, sierpinski"
+    "unknown pattern {0:?}; expected one of rings, tunnel, rosette, moire, waves, xorgrid, logspiral, vortex, kaleidoscope, starburst, domainwarp, plasma, lissajous, diamond, orbit, mandelbrot, julia, burningship, mandelbox, apollonian, sierpinski, newton, phoenix, fbm, voronoi"
 )]
 pub struct PatternError(pub String);
 
@@ -368,6 +384,10 @@ enum PatternParams {
     Mandelbox(MandelboxParams),
     Apollonian(ApollonianParams),
     Sierpinski(SierpinskiParams),
+    Newton(NewtonParams),
+    Phoenix(PhoenixParams),
+    ValueFbm(FbmParams),
+    Voronoi(VoronoiParams),
 }
 
 impl PatternParams {
@@ -394,6 +414,10 @@ impl PatternParams {
             Pattern::MandelboxFold => Self::Mandelbox(MandelboxParams::from_seed(seed)),
             Pattern::ApollonianInversion => Self::Apollonian(ApollonianParams::from_seed(seed)),
             Pattern::SierpinskiFold => Self::Sierpinski(SierpinskiParams::from_seed(seed)),
+            Pattern::Newton => Self::Newton(NewtonParams::from_seed(seed)),
+            Pattern::Phoenix => Self::Phoenix(PhoenixParams::from_seed(seed)),
+            Pattern::ValueFbm => Self::ValueFbm(FbmParams::from_seed(seed)),
+            Pattern::Voronoi => Self::Voronoi(VoronoiParams::from_seed(seed)),
         }
     }
 
@@ -420,6 +444,10 @@ impl PatternParams {
             Self::Mandelbox(_) => Pattern::MandelboxFold,
             Self::Apollonian(_) => Pattern::ApollonianInversion,
             Self::Sierpinski(_) => Pattern::SierpinskiFold,
+            Self::Newton(_) => Pattern::Newton,
+            Self::Phoenix(_) => Pattern::Phoenix,
+            Self::ValueFbm(_) => Pattern::ValueFbm,
+            Self::Voronoi(_) => Pattern::Voronoi,
         }
     }
 
@@ -448,6 +476,10 @@ impl PatternParams {
             Self::Mandelbox(p) => p.set(&setter)?,
             Self::Apollonian(p) => p.set(&setter)?,
             Self::Sierpinski(p) => p.set(&setter)?,
+            Self::Newton(p) => p.set(&setter)?,
+            Self::Phoenix(p) => p.set(&setter)?,
+            Self::ValueFbm(p) => p.set(&setter)?,
+            Self::Voronoi(p) => p.set(&setter)?,
         };
         if recognized {
             Ok(())
@@ -547,6 +579,10 @@ pub fn parameter_keys(pattern: Pattern) -> &'static [&'static str] {
         ],
         Pattern::ApollonianInversion => &["a", "b", "r_inv", "iterations", "kappa", "rotation"],
         Pattern::SierpinskiFold => &["vertex_u", "vertex_v", "iterations", "gamma", "rotation"],
+        Pattern::Newton => &["degree", "scale", "rotation", "max_iter", "alpha"],
+        Pattern::Phoenix => &["c_re", "memory", "scale", "rotation", "max_iter", "alpha"],
+        Pattern::ValueFbm => &["frequency", "octaves", "gain", "ridge", "bands"],
+        Pattern::Voronoi => &["frequency", "jitter", "alpha", "beta"],
     }
 }
 
@@ -911,6 +947,55 @@ fn pattern_phase(params: PatternParams, x: usize, y: usize, n: usize) -> f64 {
             }
             (p.gamma * trap).rem_euclid(1.0)
         }
+        PatternParams::Newton(p) => {
+            let (ru, rv) = rotate_uv(u, v, p.rotation);
+            newton_phase(p.scale * ru, p.scale * rv, p.degree, p.max_iter, p.alpha)
+        }
+        PatternParams::Phoenix(p) => {
+            let (ru, rv) = rotate_uv(u, v, p.rotation);
+            phoenix_phase(
+                p.scale * ru,
+                p.scale * rv,
+                p.c_re,
+                p.memory,
+                p.max_iter,
+                p.alpha,
+            )
+        }
+        PatternParams::ValueFbm(p) => {
+            let (mut x, mut y) = (u * p.frequency, v * p.frequency);
+            let (mut amp, mut sum, mut norm) = (1.0, 0.0, 0.0);
+            for o in 0..p.octaves {
+                let n = value_noise(x, y, p.seed ^ u64::from(o));
+                // Blend smooth noise with its ridged (1 - |2n - 1|) form.
+                sum += amp * (n + p.ridge * ((1.0 - (2.0 * n - 1.0).abs()) - n));
+                norm += amp;
+                amp *= p.gain;
+                x = x * 2.0 + 17.3;
+                y = y * 2.0 - 9.1;
+            }
+            (p.bands * sum / norm).rem_euclid(1.0)
+        }
+        PatternParams::Voronoi(p) => {
+            let (x, y) = (u * p.frequency, v * p.frequency);
+            let (ix, iy) = (x.floor() as i64, y.floor() as i64);
+            let (mut f1, mut f2) = (f64::INFINITY, f64::INFINITY);
+            for dy in -1..=1 {
+                for dx in -1..=1 {
+                    let (cx, cy) = (ix + dx, iy + dy);
+                    let px = cx as f64 + 0.5 + p.jitter * (hash2(cx, cy, p.seed) - 0.5);
+                    let py = cy as f64 + 0.5 + p.jitter * (hash2(cx, cy, p.seed ^ 1) - 0.5);
+                    let d = ((x - px).powi(2) + (y - py).powi(2)).sqrt();
+                    if d < f1 {
+                        f2 = f1;
+                        f1 = d;
+                    } else if d < f2 {
+                        f2 = d;
+                    }
+                }
+            }
+            (p.alpha * f1 + p.beta * (f2 - f1)).rem_euclid(1.0)
+        }
     }
 }
 
@@ -950,6 +1035,213 @@ fn escape_phase(
     // secondary field instead of flattening the set to one palette index.
     let mag = (zr * zr + zi * zi).sqrt().min(4.0);
     (alpha * (max_iter as f64 + 0.25 + 6.0 * mag)).rem_euclid(1.0)
+}
+
+/// Newton basins of z^degree - 1: phase combines the converged root with a
+/// banded iteration count.
+fn newton_phase(mut zr: f64, mut zi: f64, degree: u32, max_iter: u32, alpha: f64) -> f64 {
+    let n = degree as f64;
+    let mut iters = 0;
+    for k in 1..=max_iter {
+        // pow = z^(degree - 1), f = z^degree - 1, step = f / (degree * pow).
+        let (mut pr, mut pi) = (1.0, 0.0);
+        for _ in 1..degree {
+            (pr, pi) = (pr * zr - pi * zi, pr * zi + pi * zr);
+        }
+        let (fr, fi) = (pr * zr - pi * zi - 1.0, pr * zi + pi * zr);
+        let (dr, di) = (n * pr, n * pi);
+        let d2 = (dr * dr + di * di).max(1e-18);
+        let (qr, qi) = ((fr * dr + fi * di) / d2, (fi * dr - fr * di) / d2);
+        zr -= qr;
+        zi -= qi;
+        iters = k;
+        if qr * qr + qi * qi < 1e-12 {
+            break;
+        }
+    }
+    let root = ((zi.atan2(zr) / TAU * n).round() as i64).rem_euclid(i64::from(degree));
+    root as f64 / n + alpha * f64::from(iters)
+}
+
+/// Smooth escape time of the Phoenix map z' = z^2 + c + memory * z_prev.
+fn phoenix_phase(
+    mut zr: f64,
+    mut zi: f64,
+    c_re: f64,
+    memory: f64,
+    max_iter: u32,
+    alpha: f64,
+) -> f64 {
+    let (mut qr, mut qi) = (0.0, 0.0);
+    for n in 1..=max_iter {
+        let (nr, ni) = (
+            zr * zr - zi * zi + c_re + memory * qr,
+            2.0 * zr * zi + memory * qi,
+        );
+        (qr, qi, zr, zi) = (zr, zi, nr, ni);
+        let mag_sq = zr * zr + zi * zi;
+        if mag_sq > 65536.0 {
+            let nu = n as f64 + 1.0 - (0.5 * mag_sq.ln()).ln() / std::f64::consts::LN_2;
+            return (alpha * nu).rem_euclid(1.0);
+        }
+    }
+    let mag = (zr * zr + zi * zi).sqrt().min(4.0);
+    (alpha * (max_iter as f64 + 0.25 + 6.0 * mag)).rem_euclid(1.0)
+}
+
+/// Deterministic lattice hash in [0, 1).
+fn hash2(ix: i64, iy: i64, seed: u64) -> f64 {
+    seed_unit(
+        seed ^ (ix as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            ^ (iy as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F),
+    )
+}
+
+/// Bilinear value noise with smoothstep interpolation, in [0, 1).
+fn value_noise(x: f64, y: f64, seed: u64) -> f64 {
+    let (ix, iy) = (x.floor(), y.floor());
+    let (fx, fy) = (x - ix, y - iy);
+    let (sx, sy) = (fx * fx * (3.0 - 2.0 * fx), fy * fy * (3.0 - 2.0 * fy));
+    let (ix, iy) = (ix as i64, iy as i64);
+    let top = hash2(ix, iy, seed) * (1.0 - sx) + hash2(ix + 1, iy, seed) * sx;
+    let bot = hash2(ix, iy + 1, seed) * (1.0 - sx) + hash2(ix + 1, iy + 1, seed) * sx;
+    top * (1.0 - sy) + bot * sy
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct NewtonParams {
+    degree: u32,
+    scale: f64,
+    rotation: f64,
+    max_iter: u32,
+    alpha: f64,
+}
+
+impl NewtonParams {
+    fn from_seed(seed: u64) -> Self {
+        Self {
+            degree: 3 + ((seed_unit(seed ^ 0x4E57_0001) * 4.0) as u32).min(3),
+            scale: seeded_range(seed, 0x4E57_0002, 1.3, 1.8),
+            rotation: seeded_range(seed, 0x4E57_0003, 0.0, TAU),
+            max_iter: 48,
+            alpha: seeded_range(seed, 0x4E57_0004, 0.03, 0.08),
+        }
+    }
+
+    fn set(&mut self, s: &ParamSetter) -> Result<bool, ParamError> {
+        match s.key {
+            "degree" => self.degree = s.range(3.0, 8.0)?.round() as u32,
+            "scale" => self.scale = s.range(0.001, 8.0)?,
+            "rotation" => self.rotation = s.range(-TAU, TAU)?,
+            "max_iter" => self.max_iter = s.range(8.0, 4096.0)?.round() as u32,
+            "alpha" => self.alpha = s.range(0.0001, 4.0)?,
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct PhoenixParams {
+    c_re: f64,
+    memory: f64,
+    scale: f64,
+    rotation: f64,
+    max_iter: u32,
+    alpha: f64,
+}
+
+impl PhoenixParams {
+    fn from_seed(seed: u64) -> Self {
+        Self {
+            c_re: seeded_range(seed, 0x5048_0001, 0.50, 0.60),
+            memory: seeded_range(seed, 0x5048_0002, -0.55, -0.45),
+            scale: seeded_range(seed, 0x5048_0003, 1.2, 1.6),
+            rotation: seeded_range(seed, 0x5048_0004, 0.0, TAU),
+            max_iter: 80,
+            alpha: seeded_range(seed, 0x5048_0005, 0.05, 0.14),
+        }
+    }
+
+    fn set(&mut self, s: &ParamSetter) -> Result<bool, ParamError> {
+        match s.key {
+            "c_re" => self.c_re = s.range(-2.0, 2.0)?,
+            "memory" => self.memory = s.range(-1.0, 1.0)?,
+            "scale" => self.scale = s.range(0.001, 8.0)?,
+            "rotation" => self.rotation = s.range(-TAU, TAU)?,
+            "max_iter" => self.max_iter = s.range(8.0, 4096.0)?.round() as u32,
+            "alpha" => self.alpha = s.range(0.0001, 4.0)?,
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct FbmParams {
+    seed: u64,
+    frequency: f64,
+    octaves: u32,
+    gain: f64,
+    ridge: f64,
+    bands: f64,
+}
+
+impl FbmParams {
+    fn from_seed(seed: u64) -> Self {
+        Self {
+            seed: splitmix64(seed ^ 0x4642_0000),
+            frequency: seeded_range(seed, 0x4642_0001, 1.0, 2.0),
+            octaves: 5,
+            gain: seeded_range(seed, 0x4642_0002, 0.45, 0.6),
+            ridge: seeded_range(seed, 0x4642_0003, 0.0, 1.0),
+            bands: seeded_range(seed, 0x4642_0004, 0.8, 1.6),
+        }
+    }
+
+    fn set(&mut self, s: &ParamSetter) -> Result<bool, ParamError> {
+        match s.key {
+            "frequency" => self.frequency = s.range(0.1, 32.0)?,
+            "octaves" => self.octaves = s.range(1.0, 10.0)?.round() as u32,
+            "gain" => self.gain = s.range(0.0, 1.0)?,
+            "ridge" => self.ridge = s.range(0.0, 1.0)?,
+            "bands" => self.bands = s.range(0.0, 16.0)?,
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct VoronoiParams {
+    seed: u64,
+    frequency: f64,
+    jitter: f64,
+    alpha: f64,
+    beta: f64,
+}
+
+impl VoronoiParams {
+    fn from_seed(seed: u64) -> Self {
+        Self {
+            seed: splitmix64(seed ^ 0x564F_0000),
+            frequency: seeded_range(seed, 0x564F_0001, 2.0, 3.5),
+            jitter: seeded_range(seed, 0x564F_0002, 0.7, 1.0),
+            alpha: seeded_range(seed, 0x564F_0003, 0.3, 0.7),
+            beta: seeded_range(seed, 0x564F_0004, 0.6, 1.4),
+        }
+    }
+
+    fn set(&mut self, s: &ParamSetter) -> Result<bool, ParamError> {
+        match s.key {
+            "frequency" => self.frequency = s.range(0.5, 64.0)?,
+            "jitter" => self.jitter = s.range(0.0, 1.0)?,
+            "alpha" => self.alpha = s.range(0.0, 16.0)?,
+            "beta" => self.beta = s.range(0.0, 16.0)?,
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
 }
 
 fn rotate_uv(u: f64, v: f64, radians: f64) -> (f64, f64) {
