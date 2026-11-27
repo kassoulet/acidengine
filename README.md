@@ -3,6 +3,10 @@
 High-frame-rate procedural AcidWarp-style visual synthesis in Rust, aimed at
 Raspberry Pi 4 and Pi 5 (and any Linux box with EGL/GLES).
 
+[![Effects gallery](docs/gallery/contact-sheet.png)](docs/gallery/README.md)
+
+**[Browse the effects gallery](docs/gallery/README.md)** — every pattern and palette, regenerated on commit.
+
 The animation path is a spatial phase LUT plus palette cycling:
 
 - each LUT pixel stores a `u16` phase index into a matching-length 1D palette;
