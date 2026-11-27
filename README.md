@@ -5,7 +5,7 @@ Raspberry Pi 4 and Pi 5 (and any Linux box with EGL/GLES).
 
 [![Effects gallery](docs/gallery/contact-sheet.png)](docs/gallery/README.md)
 
-**[Browse the effects gallery](docs/gallery/README.md)** — every pattern and palette, regenerated on commit.
+**[Live gallery](https://kassoulet.github.io/acidengine/)** · **[Gallery on GitHub](docs/gallery/README.md)** — every pattern and palette, regenerated on commit.
 
 The animation path is a spatial phase LUT plus palette cycling:
 
